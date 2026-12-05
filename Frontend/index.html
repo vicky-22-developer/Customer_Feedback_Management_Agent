@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Feedback Agent</title>
+
+    <style>
+        :root {
+            color-scheme: dark;
+            font-family: Inter, "Segoe UI", Arial, sans-serif;
+            background: #080d18;
+            color: #edf2ff;
+            font-synthesis: none;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            min-height: 100vh;
+            margin: 0;
+            padding: 32px 18px;
+            display: grid;
+            place-items: center;
+            background:
+                radial-gradient(ellipse at 50% 0%, rgba(35, 75, 141, 0.25), transparent 48%),
+                #080d18;
+        }
+
+        button, input {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        .container {
+            width: min(100%, 900px);
+            padding: clamp(22px, 5vw, 48px);
+            border: 1px solid rgba(148, 169, 207, 0.16);
+            border-radius: 28px;
+            background: linear-gradient(145deg, rgba(20, 29, 48, 0.97), rgba(13, 20, 35, 0.98));
+            box-shadow: 0 28px 90px rgba(0, 0, 0, 0.4);
+        }
+
+        .page-header {
+            text-align: center;
+        }
+
+        .eyebrow {
+            margin: 0 0 12px;
+            color: #8ca9e8;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.16em;
+            text-transform: uppercase;
+        }
+
+        h1 {
+            margin: 0;
+            color: #f4f7ff;
+            font-size: clamp(27px, 4vw, 36px);
+            letter-spacing: -0.035em;
+        }
+
+        .intro {
+            margin: 12px 0 0;
+            color: #9aa8c2;
+            font-size: 15px;
+            line-height: 1.6;
+        }
+
+        .call-panel {
+            margin-top: 32px;
+            padding: clamp(22px, 4vw, 34px);
+            border: 1px solid rgba(148, 169, 207, 0.13);
+            border-radius: 22px;
+            background: rgba(7, 12, 23, 0.52);
+        }
+
+        .call-status {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            min-height: 24px;
+            color: #bac6dc;
+            font-size: 14px;
+            font-weight: 650;
+        }
+
+        .voice-indicator {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background: #72809a;
+        }
+
+        .call-status[data-state="human"] {
+            color: #7de3bd;
+        }
+
+        .call-status[data-state="human"] .voice-indicator {
+            background: #43d5a0;
+            box-shadow: 0 0 0 5px rgba(67, 213, 160, 0.12);
+            animation: status-pulse 1.2s ease-in-out infinite;
+        }
+
+        .call-status[data-state="ai"] {
+            color: #a9bdff;
+        }
+
+        .call-status[data-state="ai"] .voice-indicator {
+            background: #7795ff;
+            box-shadow: 0 0 0 5px rgba(119, 149, 255, 0.14);
+            animation: status-pulse 1s ease-in-out infinite;
+        }
+
+        .voice-visual {
+            display: grid;
+            justify-items: center;
+            gap: 19px;
+            padding: 30px 0 28px;
+        }
+
+        .voice-orb {
+            position: relative;
+            width: 126px;
+            aspect-ratio: 1;
+            display: grid;
+            place-items: center;
+            border: 1px solid rgba(145, 171, 255, 0.26);
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #647fe0, #263d83 48%, #172443 75%);
+            box-shadow:
+                0 0 0 12px rgba(91, 123, 220, 0.07),
+                0 0 50px rgba(75, 111, 226, 0.32),
+                inset 0 2px 20px rgba(226, 235, 255, 0.25);
+            transition: transform 300ms ease, box-shadow 300ms ease;
+        }
+
+        .voice-orb::before,
+        .voice-orb::after {
+            position: absolute;
+            content: "";
+            inset: -12px;
+            border: 1px solid rgba(127, 154, 239, 0.2);
+            border-radius: 50%;
+        }
+
+        .voice-orb::after {
+            inset: -23px;
+            border-color: rgba(127, 154, 239, 0.1);
+        }
+
+        .orb-core {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            background: rgba(228, 236, 255, 0.82);
+            box-shadow: 0 0 25px rgba(220, 231, 255, 0.65);
+        }
+
+        .voice-visual[data-state="human"] .voice-orb {
+            transform: scale(1.06);
+            box-shadow:
+                0 0 0 12px rgba(67, 213, 160, 0.08),
+                0 0 55px rgba(67, 213, 160, 0.27),
+                inset 0 2px 20px rgba(226, 255, 246, 0.3);
+            animation: listening-pulse 1.35s ease-in-out infinite;
+        }
+
+        .voice-visual[data-state="ai"] .voice-orb {
+            transform: scale(1.08);
+            animation: speaking-pulse 900ms ease-in-out infinite alternate;
+        }
+
+        .voice-visual[data-state="human"] .orb-core {
+            background: #b6ffe5;
+        }
+
+        .voice-visual[data-state="ai"] .orb-core {
+            background: #e2e8ff;
+            animation: core-glow 700ms ease-in-out infinite alternate;
+        }
+
+        .voice-hint {
+            margin: 0;
+            color: #8492ad;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        .transcript-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .transcript-card {
+            min-width: 0;
+            min-height: 132px;
+            padding: 17px 18px;
+            border: 1px solid rgba(148, 169, 207, 0.14);
+            border-radius: 16px;
+            background: rgba(22, 32, 52, 0.72);
+        }
+
+        .transcript-heading {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin: 0 0 11px;
+            color: #dce5f8;
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+        }
+
+        .speaker-mark {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #48d5a2;
+        }
+
+        .transcript-card.ai .speaker-mark {
+            background: #8ca6ff;
+        }
+
+        .transcript-text {
+            min-height: 54px;
+            margin: 0;
+            color: #aebbd2;
+            font-size: 14px;
+            line-height: 1.65;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .composer {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .composer input {
+            min-width: 0;
+            flex: 1;
+            height: 52px;
+            padding: 0 16px;
+            border: 1px solid rgba(148, 169, 207, 0.2);
+            border-radius: 14px;
+            outline: none;
+            background: #111a2b;
+            color: #edf2ff;
+            font-size: 14px;
+        }
+
+        .composer input::placeholder {
+            color: #73819c;
+        }
+
+        .composer input:focus {
+            border-color: #708ff0;
+            box-shadow: 0 0 0 3px rgba(112, 143, 240, 0.14);
+        }
+
+        .control-button {
+            display: grid;
+            flex: 0 0 auto;
+            place-items: center;
+            width: 52px;
+            height: 52px;
+            border: 1px solid rgba(148, 169, 207, 0.2);
+            border-radius: 14px;
+            background: #1b2942;
+            color: #dce6fc;
+            font-size: 19px;
+            transition: background 160ms ease, transform 160ms ease;
+        }
+
+        .control-button:hover {
+            transform: translateY(-1px);
+            background: #26395d;
+        }
+
+        .control-button:disabled {
+            cursor: not-allowed;
+            opacity: 0.5;
+        }
+
+        .send-button {
+            width: auto;
+            padding: 0 20px;
+            border-color: #6684e7;
+            background: #526fc9;
+            font-size: 14px;
+            font-weight: 700;
+        }
+
+        .send-button:hover {
+            background: #6684e7;
+        }
+
+        .composer-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            margin-top: 12px;
+        }
+
+        .chat-help {
+            min-height: 20px;
+            margin: 0;
+            color: #8795af;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        #message {
+            margin: 14px 0 0;
+            color: #f0c77b;
+            font-size: 13px;
+            font-weight: 650;
+            text-align: center;
+        }
+
+        .voice-toggle {
+            flex: 0 0 auto;
+            padding: 7px 10px;
+            border: 1px solid rgba(148, 169, 207, 0.17);
+            border-radius: 9px;
+            background: transparent;
+            color: #aab8d0;
+            font-size: 12px;
+        }
+
+        .voice-toggle:hover {
+            background: rgba(148, 169, 207, 0.08);
+            color: #e1e9fa;
+        }
+
+        @keyframes status-pulse {
+            50% { box-shadow: 0 0 0 8px rgba(119, 149, 255, 0.04); }
+        }
+
+        @keyframes listening-pulse {
+            50% { transform: scale(1.12); }
+        }
+
+        @keyframes speaking-pulse {
+            from { transform: scale(1.04); }
+            to { transform: scale(1.12); }
+        }
+
+        @keyframes core-glow {
+            to { box-shadow: 0 0 34px rgba(220, 231, 255, 0.9); }
+        }
+
+        @media (max-width: 600px) {
+            body {
+                padding: 14px 10px;
+            }
+
+            .container {
+                padding: 24px 17px;
+                border-radius: 22px;
+            }
+
+            .call-panel {
+                margin-top: 24px;
+                padding: 22px 15px;
+            }
+
+            .transcript-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .transcript-card {
+                min-height: 108px;
+            }
+
+            .composer {
+                flex-wrap: wrap;
+            }
+
+            .composer input {
+                flex-basis: calc(100% - 114px);
+            }
+
+            .send-button {
+                width: 100%;
+                height: 46px;
+            }
+
+            .composer-footer {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                scroll-behavior: auto !important;
+            }
+        }
+
+        body {
+            padding: 28px 16px;
+            background:
+                radial-gradient(ellipse at 50% 12%, rgba(39, 114, 139, 0.2), transparent 42%),
+                #070b13;
+        }
+
+        .container {
+            width: min(100%, 760px);
+            padding: clamp(24px, 5vw, 46px);
+            border: 1px solid rgba(147, 176, 210, 0.13);
+            border-radius: 30px;
+            background: linear-gradient(155deg, rgba(18, 27, 42, 0.98), rgba(11, 17, 28, 0.99));
+            box-shadow: 0 34px 100px rgba(0, 0, 0, 0.48);
+        }
+
+        .eyebrow {
+            color: #76cfc4;
+            letter-spacing: 0.19em;
+        }
+
+        .intro {
+            color: #9aa8b8;
+        }
+
+        .assistant-console {
+            margin-top: 30px;
+            padding: 24px clamp(16px, 4vw, 34px) 25px;
+            border: 1px solid rgba(133, 163, 187, 0.12);
+            border-radius: 24px;
+            background: linear-gradient(180deg, rgba(9, 15, 25, 0.86), rgba(8, 13, 22, 0.68));
+        }
+
+        .call-status {
+            min-height: 26px;
+            color: #aab9c7;
+            font-size: 13px;
+            letter-spacing: 0.025em;
+        }
+
+        .call-status[data-state="human"] {
+            color: #7be4c8;
+        }
+
+        .call-status[data-state="ai"] {
+            color: #a8c9ff;
+        }
+
+        .call-status[data-state="error"] {
+            color: #ff9a9d;
+        }
+
+        .voice-stage {
+            min-height: 260px;
+            display: grid;
+            align-content: center;
+            justify-items: center;
+            padding: 22px 0 24px;
+        }
+
+        .wave-orbit {
+            position: relative;
+            width: min(76vw, 260px);
+            aspect-ratio: 1;
+            display: grid;
+            place-items: center;
+            border: 1px solid rgba(91, 158, 177, 0.12);
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(29, 68, 81, 0.16), rgba(9, 15, 25, 0) 68%);
+            transition: border-color 240ms ease, box-shadow 240ms ease;
+        }
+
+        .wave-orbit::before,
+        .wave-orbit::after {
+            position: absolute;
+            content: "";
+            inset: 14px;
+            border: 1px solid rgba(91, 158, 177, 0.11);
+            border-radius: inherit;
+        }
+
+        .wave-orbit::after {
+            inset: 29px;
+            border-color: rgba(91, 158, 177, 0.1);
+        }
+
+        .voice-visual[data-state="human"] .wave-orbit {
+            border-color: rgba(90, 225, 188, 0.33);
+            box-shadow: 0 0 70px rgba(34, 196, 159, 0.13);
+        }
+
+        .voice-visual[data-state="ai"] .wave-orbit {
+            border-color: rgba(117, 159, 255, 0.35);
+            box-shadow: 0 0 74px rgba(77, 120, 255, 0.17);
+        }
+
+        .wave-bars {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            pointer-events: none;
+        }
+
+        .wave-bars span {
+            width: 3px;
+            height: 8px;
+            border-radius: 5px;
+            background: #527a85;
+            opacity: 0.55;
+            transform: scaleY(0.65);
+            transition: background 220ms ease, opacity 220ms ease;
+        }
+
+        .voice-visual[data-state="human"] .wave-bars span {
+            background: #68e4c2;
+            opacity: 0.96;
+            animation: listen-wave 660ms ease-in-out infinite alternate;
+        }
+
+        .voice-visual[data-state="ai"] .wave-bars span {
+            background: #91b3ff;
+            opacity: 0.96;
+            animation: ai-wave 470ms ease-in-out infinite alternate;
+        }
+
+        .wave-bars span:nth-child(4n + 1) { animation-delay: -360ms; }
+        .wave-bars span:nth-child(4n + 2) { animation-delay: -220ms; }
+        .wave-bars span:nth-child(4n + 3) { animation-delay: -90ms; }
+
+        .microphone-button {
+            position: relative;
+            z-index: 1;
+            width: 82px;
+            height: 82px;
+            display: grid;
+            place-items: center;
+            border: 1px solid rgba(190, 218, 227, 0.24);
+            border-radius: 50%;
+            background: linear-gradient(145deg, #27414c, #172934);
+            color: #e8fbff;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3), inset 0 1px rgba(255,255,255,.1);
+            transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+        }
+
+        .microphone-button:hover {
+            transform: translateY(-2px);
+            background: linear-gradient(145deg, #31535f, #1a3440);
+        }
+
+        .microphone-button:focus-visible,
+        .voice-toggle:focus-visible,
+        .fallback-toggle:focus-visible,
+        .composer input:focus-visible,
+        .send-button:focus-visible {
+            outline: 2px solid #78d7cb;
+            outline-offset: 3px;
+        }
+
+        .microphone-button svg {
+            width: 30px;
+            height: 30px;
+        }
+
+        .voice-visual[data-state="human"] .microphone-button {
+            background: linear-gradient(145deg, #267761, #16473f);
+            box-shadow: 0 0 0 10px rgba(73, 220, 178, 0.08), 0 0 38px rgba(56, 205, 166, 0.22);
+        }
+
+        .voice-visual[data-state="ai"] .microphone-button {
+            background: linear-gradient(145deg, #4563aa, #283c71);
+            box-shadow: 0 0 0 10px rgba(109, 146, 255, 0.08), 0 0 42px rgba(91, 128, 248, 0.24);
+        }
+
+        .voice-visual[data-state="error"] .microphone-button {
+            border-color: rgba(255, 145, 145, 0.5);
+        }
+
+        .voice-hint {
+            margin-top: 20px;
+            color: #8998a9;
+            font-size: 12px;
+        }
+
+        .conversation {
+            height: clamp(180px, 30vh, 260px);
+            overflow-y: auto;
+            padding: 8px 7px 12px;
+            border-top: 1px solid rgba(142, 165, 190, 0.12);
+            border-bottom: 1px solid rgba(142, 165, 190, 0.12);
+            scroll-behavior: smooth;
+            scrollbar-color: #344a59 transparent;
+            scrollbar-width: thin;
+        }
+
+        .conversation:empty::before {
+            display: block;
+            padding: 22px 10px;
+            color: #69798a;
+            content: "Your conversation will appear here";
+            font-size: 13px;
+            text-align: center;
+        }
+
+        .conversation-turn {
+            margin: 12px 0 18px;
+        }
+
+        .turn-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            color: #70d7bd;
+            font-size: 11px;
+            font-weight: 750;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .conversation-turn.ai .turn-label {
+            color: #99b5ff;
+        }
+
+        .turn-label::before {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background: currentColor;
+            content: "";
+        }
+
+        .turn-text {
+            margin: 0;
+            color: #d3deea;
+            font-size: 14px;
+            line-height: 1.65;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .conversation-turn.interim .turn-text {
+            color: #8d9daa;
+            font-style: italic;
+        }
+
+        .conversation-turn.ai .turn-text::after {
+            display: inline-block;
+            width: 6px;
+            height: 14px;
+            margin-left: 3px;
+            background: #90b1ff;
+            vertical-align: -2px;
+            animation: transcript-caret 700ms steps(2, start) infinite;
+            content: "";
+        }
+
+        .conversation-turn.ai.complete .turn-text::after {
+            display: none;
+        }
+
+        .assistant-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding-top: 16px;
+        }
+
+        .chat-help {
+            flex: 1;
+            min-height: 20px;
+            margin: 0;
+            color: #8797a8;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        .chat-help[data-kind="error"] {
+            color: #ff9b9e;
+        }
+
+        .voice-toggle,
+        .fallback-toggle {
+            flex: 0 0 auto;
+            padding: 8px 11px;
+            border: 1px solid rgba(148, 169, 190, 0.17);
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.025);
+            color: #aab8c7;
+            font-size: 11px;
+        }
+
+        .voice-toggle:hover,
+        .fallback-toggle:hover {
+            background: rgba(148, 169, 190, 0.09);
+            color: #e5eef7;
+        }
+
+        .text-fallback {
+            margin-top: 12px;
+        }
+
+        .text-fallback summary {
+            width: fit-content;
+            color: #8493a4;
+            cursor: pointer;
+            font-size: 11px;
+            list-style: none;
+        }
+
+        .text-fallback summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .composer {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .composer input {
+            min-width: 0;
+            flex: 1;
+            height: 42px;
+            padding: 0 12px;
+            border: 1px solid rgba(148, 169, 190, 0.2);
+            border-radius: 10px;
+            background: #111a27;
+            color: #edf2ff;
+            font-size: 13px;
+        }
+
+        .send-button {
+            padding: 0 16px;
+            border: 1px solid rgba(118, 207, 196, 0.4);
+            border-radius: 10px;
+            background: #1b544d;
+            color: #e8fffa;
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .send-button:disabled {
+            cursor: not-allowed;
+            opacity: 0.55;
+        }
+
+        #message {
+            margin: 10px 0 0;
+            color: #f0c77b;
+            font-size: 12px;
+            text-align: center;
+        }
+
+        @keyframes listen-wave {
+            from { transform: scaleY(0.65); }
+            to { transform: scaleY(var(--wave-height, 3.2)); }
+        }
+
+        @keyframes ai-wave {
+            from { transform: scaleY(0.45); }
+            to { transform: scaleY(var(--wave-height, 4.1)); }
+        }
+
+        @keyframes transcript-caret {
+            to { visibility: hidden; }
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 12px 8px; }
+            .container { padding: 25px 16px 19px; border-radius: 23px; }
+            .assistant-console { margin-top: 24px; padding: 19px 13px; }
+            .voice-stage { min-height: 232px; }
+            .assistant-controls { align-items: flex-start; flex-direction: column; }
+            .voice-toggle { align-self: flex-end; }
+            .conversation { height: 210px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .wave-bars span, .conversation-turn.ai .turn-text::after {
+                animation: none !important;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <main class="container">
+        <header class="page-header">
+            <p class="eyebrow">Customer experience</p>
+            <h1>Share your feedback</h1>
+            <p class="intro">A quick voice conversation helps us make your experience better.</p>
+        </header>
+
+        <section class="assistant-console" aria-label="Voice feedback assistant">
+            <div id="voiceState" class="call-status" data-state="idle"
+                role="status" aria-live="polite">
+                <span class="voice-indicator" aria-hidden="true"></span>
+                <span id="voiceStateText">Ready to listen</span>
+            </div>
+            <div id="voiceVisual" class="voice-visual" data-state="idle" aria-hidden="true">
+                <div class="voice-stage">
+                    <div class="wave-orbit">
+                        <div class="wave-bars" aria-hidden="true">
+                            <span style="--wave-height:1.6"></span><span style="--wave-height:2.4"></span>
+                            <span style="--wave-height:1.8"></span><span style="--wave-height:3.2"></span>
+                            <span style="--wave-height:2.1"></span><span style="--wave-height:4.2"></span>
+                            <span style="--wave-height:2.6"></span><span style="--wave-height:3.6"></span>
+                            <span style="--wave-height:1.9"></span><span style="--wave-height:4.4"></span>
+                            <span style="--wave-height:2.5"></span><span style="--wave-height:3.3"></span>
+                            <span style="--wave-height:1.7"></span><span style="--wave-height:2.8"></span>
+                            <span style="--wave-height:2"></span><span style="--wave-height:3.8"></span>
+                            <span style="--wave-height:1.6"></span><span style="--wave-height:2.5"></span>
+                            <span style="--wave-height:1.8"></span><span style="--wave-height:3"></span>
+                        </div>
+                        <button type="button" id="microphoneButton" class="microphone-button"
+                            aria-label="Start voice conversation" title="Start voice conversation">
+                            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                <rect x="9" y="2.5" width="6" height="12" rx="3"
+                                    stroke="currentColor" stroke-width="1.8"></rect>
+                                <path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3.5M9 21.5h6"
+                                    stroke="currentColor" stroke-width="1.8"
+                                    stroke-linecap="round"></path>
+                            </svg>
+                        </button>
+                    </div>
+                    <p class="voice-hint">Tap the microphone to start speaking</p>
+                </div>
+            </div>
+            <div id="conversation" class="conversation" role="log"
+                aria-label="Conversation transcript" aria-live="polite"
+                aria-relevant="additions text"></div>
+            <div class="assistant-controls">
+                <div id="speechStatus" class="chat-help" role="status" aria-live="polite"></div>
+                <button type="button" id="voiceToggle" class="voice-toggle" aria-pressed="false">
+                    Mute AI voice
+                </button>
+            </div>
+            <details id="textFallback" class="text-fallback">
+                <summary>Use text instead</summary>
+                <form id="chatForm" class="composer">
+                    <input id="chatInput" type="text" autocomplete="off"
+                        placeholder="Type your response..." aria-label="Your feedback response">
+                    <button type="submit" id="sendButton" class="send-button">Send</button>
+                </form>
+            </details>
+            <div id="message" role="status" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <script>
+        const speechStatus = document.getElementById("speechStatus");
+        const microphoneButton = document.getElementById("microphoneButton");
+        const voiceToggle = document.getElementById("voiceToggle");
+        const voiceState = document.getElementById("voiceState");
+        const voiceStateText = document.getElementById("voiceStateText");
+        const voiceVisual = document.getElementById("voiceVisual");
+        const conversation = document.getElementById("conversation");
+        const chatForm = document.getElementById("chatForm");
+        const chatInput = document.getElementById("chatInput");
+        const sendButton = document.getElementById("sendButton");
+        const textFallback = document.getElementById("textFallback");
+        const SpeechRecognition =
+            window.SpeechRecognition || window.webkitSpeechRecognition;
+        const categories = ["Support", "Service", "Product", "Other"];
+        const answers = {
+            customer_name: "",
+            rating: 0,
+            category: "",
+            customer_comments: ""
+        };
+        let stage = "name";
+        let initialExperience = "";
+        let recognition = null;
+        let isListening = false;
+        let isStarting = false;
+        let autoListenEnabled = false;
+        let isProcessingReply = false;
+        let voiceMuted = false;
+        let speechRequestId = 0;
+        let recognitionResults = [];
+        let ratingTranscriptCarry = "";
+        let ratingInterimRestarts = 0;
+        let recognitionReplyProcessed = false;
+        let currentUserTurn = null;
+        let currentAiTurn = null;
+        let currentAiText = "";
+        let isAiResponsePending = false;
+        let pendingListenTimer = null;
+        let recognitionError = false;
+        let fallbackRevealTimer = null;
+        let fallbackRevealInterval = null;
+        let currentSpeechResolver = null;
+
+        function setStatus(message, kind) {
+            speechStatus.textContent = message || "";
+            speechStatus.dataset.kind = kind || "";
+        }
+
+        function setVoiceState(state) {
+            voiceState.dataset.state = state;
+            voiceVisual.dataset.state = state;
+            voiceStateText.textContent =
+                state === "human" ? "Listening..." :
+                state === "ai" ? "AI Speaking..." :
+                state === "error" ? "Microphone unavailable" :
+                "Ready to listen";
+        }
+
+        function updateMicrophoneButton() {
+            const label = isListening
+                ? "Pause voice conversation"
+                : autoListenEnabled
+                    ? "Pause automatic listening"
+                    : "Start or resume voice conversation";
+            microphoneButton.setAttribute("aria-label", label);
+            microphoneButton.title = label;
+        }
+
+        function appendTurn(speaker, text, isInterim) {
+            const turn = document.createElement("article");
+            turn.className = "conversation-turn " + speaker.toLowerCase();
+            if (isInterim) {
+                turn.classList.add("interim");
+            }
+
+            const label = document.createElement("div");
+            label.className = "turn-label";
+            label.textContent = speaker;
+
+            const content = document.createElement("p");
+            content.className = "turn-text";
+            content.textContent = text || "";
+            turn.appendChild(label);
+            turn.appendChild(content);
+            conversation.appendChild(turn);
+            conversation.scrollTop = conversation.scrollHeight;
+            return { turn: turn, content: content };
+        }
+
+        function updateUserTranscript(text) {
+            if (!currentUserTurn) {
+                currentUserTurn = appendTurn("User", text, true);
+            } else {
+                currentUserTurn.content.textContent = text;
+            }
+            conversation.scrollTop = conversation.scrollHeight;
+        }
+
+        function finalizeUserTranscript() {
+            if (currentUserTurn) {
+                currentUserTurn.turn.classList.remove("interim");
+                currentUserTurn = null;
+            }
+        }
+
+        function clearFallbackReveal() {
+            window.clearTimeout(fallbackRevealTimer);
+            window.clearInterval(fallbackRevealInterval);
+            fallbackRevealTimer = null;
+            fallbackRevealInterval = null;
+        }
+
+        function scheduleAutoListen() {
+            window.clearTimeout(pendingListenTimer);
+            if (!autoListenEnabled || stage === "done" || stage === "submitting") {
+                return;
+            }
+            pendingListenTimer = window.setTimeout(function() {
+                if (isAiResponsePending ||
+                    voiceState.dataset.state === "ai") {
+                    return;
+                }
+                startListening(true);
+            }, 450);
+        }
+
+        function speakResponse(text, turn) {
+            const spokenText = (text || "").trim();
+            if (!spokenText) {
+                return Promise.resolve();
+            }
+            currentAiTurn = turn;
+            currentAiText = spokenText;
+            isAiResponsePending = true;
+
+            if (voiceMuted || !("speechSynthesis" in window) ||
+                typeof SpeechSynthesisUtterance === "undefined") {
+                turn.content.textContent = spokenText;
+                turn.turn.classList.add("complete");
+                if (!voiceMuted) {
+                    setStatus(
+                        "Text-to-speech is not supported in this browser. You can continue using the microphone or text fallback.",
+                        "error"
+                    );
+                }
+                setVoiceState("idle");
+                currentAiTurn = null;
+                isAiResponsePending = false;
+                scheduleAutoListen();
+                return Promise.resolve();
+            }
+
+            clearFallbackReveal();
+            const requestId = ++speechRequestId;
+            let hasBoundary = false;
+            let revealedLength = 0;
+            const utterance = new SpeechSynthesisUtterance(spokenText);
+            utterance.lang = "en-US";
+            let resolved = false;
+            let resolveSpeech;
+            const speechFinished = new Promise(function(resolve) {
+                resolveSpeech = resolve;
+            });
+            function finishSpeech() {
+                if (resolved) {
+                    return;
+                }
+                resolved = true;
+                if (currentSpeechResolver === finishSpeech) {
+                    currentSpeechResolver = null;
+                }
+                resolveSpeech();
+            }
+
+            if (currentSpeechResolver) {
+                currentSpeechResolver();
+            }
+            currentSpeechResolver = finishSpeech;
+
+            utterance.onstart = function() {
+                if (requestId !== speechRequestId) {
+                    return;
+                }
+                setVoiceState("ai");
+                fallbackRevealTimer = window.setTimeout(function() {
+                    if (requestId !== speechRequestId || hasBoundary) {
+                        return;
+                    }
+
+                    const startedAt = Date.now();
+                    const estimatedDuration = Math.max(1000, spokenText.length / 14 * 1000);
+                    fallbackRevealInterval = window.setInterval(function() {
+                        if (requestId !== speechRequestId) {
+                            clearFallbackReveal();
+                            return;
+                        }
+                        const progress = Math.min(
+                            0.94,
+                            (Date.now() - startedAt) / estimatedDuration
+                        );
+                        revealedLength = Math.max(
+                            revealedLength,
+                            Math.floor(spokenText.length * progress)
+                        );
+                        turn.content.textContent = spokenText.slice(0, revealedLength);
+                        conversation.scrollTop = conversation.scrollHeight;
+                    }, 65);
+                }, 400);
+            };
+            utterance.onboundary = function(event) {
+                if (requestId !== speechRequestId ||
+                    !Number.isFinite(event.charIndex)) {
+                    return;
+                }
+                hasBoundary = true;
+                clearFallbackReveal();
+                let boundaryEnd = event.charIndex + (event.charLength || 0);
+                if (!event.charLength || boundaryEnd <= event.charIndex) {
+                    boundaryEnd = spokenText.indexOf(" ", event.charIndex);
+                    if (boundaryEnd < 0) {
+                        boundaryEnd = spokenText.length;
+                    }
+                }
+                revealedLength = Math.max(
+                    revealedLength,
+                    Math.min(spokenText.length, boundaryEnd)
+                );
+                turn.content.textContent = spokenText.slice(0, revealedLength);
+                conversation.scrollTop = conversation.scrollHeight;
+            };
+
+            function completeSpeech() {
+                if (requestId !== speechRequestId) {
+                    return;
+                }
+                clearFallbackReveal();
+                turn.content.textContent = spokenText;
+                turn.turn.classList.add("complete");
+                setVoiceState("idle");
+                currentAiTurn = null;
+                isAiResponsePending = false;
+                scheduleAutoListen();
+                finishSpeech();
+            }
+
+            utterance.onend = completeSpeech;
+            utterance.onerror = function() {
+                if (requestId !== speechRequestId) {
+                    return;
+                }
+                clearFallbackReveal();
+                turn.content.textContent = spokenText;
+                turn.turn.classList.add("complete");
+                setVoiceState("idle");
+                setStatus(
+                    "AI voice playback failed. The response is shown above; use the microphone to continue.",
+                    "error"
+                );
+                currentAiTurn = null;
+                isAiResponsePending = false;
+                scheduleAutoListen();
+                finishSpeech();
+            };
+
+            window.speechSynthesis.cancel();
+            window.speechSynthesis.speak(utterance);
+            return speechFinished;
+        }
+
+        function botReply(text) {
+            const turn = appendTurn("AI Assistant", "", false);
+            return speakResponse(text, turn);
+        }
+
+        function clearSpeechRecognitionState() {
+            isListening = false;
+            isStarting = false;
+            updateMicrophoneButton();
+            if (voiceState.dataset.state === "human") {
+                setVoiceState("idle");
+            }
+        }
+
+        function normalizeRating(text) {
+            const normalized = text.trim().toLowerCase();
+            const ratingWords = {
+                one: 1,
+                two: 2,
+                three: 3,
+                four: 4,
+                five: 5
+            };
+            const ratingToken = "(\\d+|one|two|three|four|five)";
+            const parseToken = function(token) {
+                return /^\d+$/.test(token) ? Number(token) : ratingWords[token];
+            };
+            const tokens = normalized.match(/\b\d+\b|\b(?:one|two|three|four|five)\b/g) || [];
+            const outOfFive = normalized.match(new RegExp(
+                "\\b" + ratingToken + "\\s+out\\s+of\\s+(?:5|five)\\b"
+            ));
+            if (outOfFive) {
+                const rating = parseToken(outOfFive[1]);
+                if (tokens.length !== 2 || parseToken(tokens[1]) !== 5) {
+                    return 0;
+                }
+                return rating >= 1 && rating <= 5 ? rating : 0;
+            }
+
+            const ratingPrompt = new RegExp(
+                "\\b(?:(?:my\\s+)?rating(?:\\s+(?:is|of))?\\s+|" +
+                "(?:i\\s+)?(?:(?:want\\s+to|would)\\s+)?give\\s+" +
+                "(?:(?:it|you|us)\\s+)?(?:a\\s+)?(?:rating\\s+)?(?:of\\s+)?|" +
+                "(?:i\\s+)?(?:(?:want\\s+to|would)\\s+)?rate\\s+" +
+                "(?:(?:it|you|us)\\s+)?(?:a\\s+)?(?:rating\\s+)?(?:of\\s+)?)" +
+                ratingToken + "\\b"
+            );
+            const promptedRating = normalized.match(ratingPrompt);
+            if (promptedRating) {
+                const rating = parseToken(promptedRating[1]);
+                if (tokens.length !== 1) {
+                    return 0;
+                }
+                return rating >= 1 && rating <= 5 ? rating : 0;
+            }
+
+            if (tokens.length === 1 && tokens[0] === normalized) {
+                const rating = parseToken(tokens[0]);
+                return rating >= 1 && rating <= 5 ? rating : 0;
+            }
+            if (tokens.length !== 1 || !ratingPrompt.test(normalized)) {
+                return 0;
+            }
+            const rating = parseToken(tokens[0]);
+            return rating >= 1 && rating <= 5 ? rating : 0;
+        }
+
+        function combineRecognitionTranscript(prefix, suffix) {
+            const first = (prefix || "").trim();
+            const second = (suffix || "").trim();
+            if (!first) {
+                return second;
+            }
+            if (!second || second.toLowerCase().startsWith(first.toLowerCase())) {
+                return second || first;
+            }
+            const firstWords = first.split(/\s+/);
+            const secondWords = second.split(/\s+/);
+            const maxOverlap = Math.min(firstWords.length, secondWords.length);
+            for (let overlap = maxOverlap; overlap > 0; overlap--) {
+                const firstTail = firstWords.slice(-overlap).join(" ").toLowerCase();
+                const secondHead = secondWords.slice(0, overlap).join(" ").toLowerCase();
+                if (firstTail === secondHead) {
+                    return firstWords.concat(secondWords.slice(overlap)).join(" ");
+                }
+            }
+            return first + " " + second;
+        }
+
+        function normalizeCategory(text) {
+            const normalized = text.trim().toLowerCase();
+            return categories.find(function(category) {
+                return category === "Other"
+                    ? normalized === "other"
+                    : normalized.includes(category.toLowerCase());
+            }) || "";
+        }
+
+        function extractCustomerName(transcript) {
+            return transcript
+                .trim()
+                .replace(/^(?:my\s+name\s+is|i\s+am|i'm|this\s+is)\b[\s,:-]*/i, "")
+                .replace(/^[\s.,!?;:"'()-]+|[\s.,!?;:"'()-]+$/g, "")
+                .trim();
+        }
+
+        async function submitFeedback(preSubmitThank) {
+            if (stage === "submitting") {
+                return;
+            }
+            const resumeVoiceAfterFailure = autoListenEnabled;
+            stage = "submitting";
+            autoListenEnabled = false;
+            window.clearTimeout(pendingListenTimer);
+            updateMicrophoneButton();
+            sendButton.disabled = true;
+            chatInput.disabled = true;
+
+            try {
+                if (preSubmitThank) {
+                    await botReply(preSubmitThank);
+                }
+                setStatus("Submitting your feedback...");
+                const response = await fetch("http://127.0.0.1:8000/feedback", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(answers)
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== "success") {
+                    throw new Error(
+                        result.message || result.detail || "Feedback submission failed."
+                    );
+                }
+                stage = "done";
+                setStatus("Feedback submitted successfully.");
+                botReply(
+                    "Your feedback has been submitted successfully, " +
+                    answers.customer_name + ". Thanks again!"
+                );
+            } catch (error) {
+                stage = "retry";
+                autoListenEnabled = resumeVoiceAfterFailure;
+                updateMicrophoneButton();
+                setStatus("Feedback submission failed: " + error.message, "error");
+                botReply(
+                    "I couldn't save your feedback. " + error.message +
+                    " Say anything to retry the submission."
+                );
+            } finally {
+                chatInput.disabled = false;
+                sendButton.disabled = false;
+            }
+        }
+
+        async function handleReply(rawText, alreadyInTranscript) {
+            const text = rawText.trim();
+            if (!text || stage === "submitting") {
+                return;
+            }
+
+            if (currentUserTurn) {
+                currentUserTurn.content.textContent = text;
+                finalizeUserTranscript();
+            } else if (!alreadyInTranscript) {
+                appendTurn("User", text, false);
+            }
+            setStatus("");
+            chatInput.value = "";
+
+            if (text.toLowerCase() === "start over") {
+                answers.customer_name = "";
+                answers.rating = 0;
+                answers.category = "";
+                answers.customer_comments = "";
+                initialExperience = "";
+                stage = "name";
+                botReply("Let's start again. What is your name?");
+                return;
+            }
+
+            if (stage === "retry") {
+                await submitFeedback();
+                return;
+            }
+
+            if (stage === "name") {
+                const customerName = extractCustomerName(text);
+                if (!customerName) {
+                    botReply("Please tell me your name.");
+                    return;
+                }
+                answers.customer_name = customerName;
+                stage = "experience";
+                botReply("Nice to meet you, " + customerName + "! How was your experience with us?");
+                return;
+            }
+
+            if (stage === "experience") {
+                initialExperience = text;
+                stage = "rating";
+                ratingTranscriptCarry = "";
+                ratingInterimRestarts = 0;
+                botReply("Thanks for sharing that. What rating from 1 to 5 would you give us?");
+                return;
+            }
+
+            if (stage === "rating") {
+                const rating = normalizeRating(text);
+                if (!rating) {
+                    botReply("Please give a rating from 1 to 5.");
+                    return;
+                }
+                answers.rating = rating;
+                stage = "category";
+                botReply(
+                    "A rating of " + rating + " out of 5—thank you. Which category fits best: Support, Service, Product, or Other?"
+                );
+                return;
+            }
+
+            if (stage === "category") {
+                const category = normalizeCategory(text);
+                if (!category) {
+                    botReply("Please choose Support, Service, Product, or Other.");
+                    return;
+                }
+                answers.category = category;
+                stage = "comments";
+                botReply(
+                    "Thanks for choosing " + category +
+                    ". What else would you like us to know about your experience?"
+                );
+                return;
+            }
+
+            if (stage === "comments") {
+                answers.customer_comments = [initialExperience, text]
+                    .filter(Boolean)
+                    .join(" ");
+                await submitFeedback(
+                    "Thank you for sharing those details, " +
+                    answers.customer_name + "."
+                );
+            }
+        }
+
+        async function startListening(isAutomatic) {
+            if (!recognition || isListening || isStarting ||
+                isAiResponsePending || voiceState.dataset.state === "ai" ||
+                stage === "submitting") {
+                return;
+            }
+            if (!isAutomatic) {
+                autoListenEnabled = true;
+            }
+            if (!window.isSecureContext ||
+                !navigator.mediaDevices ||
+                !navigator.mediaDevices.getUserMedia) {
+                autoListenEnabled = false;
+                setVoiceState("error");
+                setStatus(
+                    "Microphone access requires HTTPS or localhost. Open this page from your secure local app.",
+                    "error"
+                );
+                updateMicrophoneButton();
+                return;
+            }
+
+            isStarting = true;
+            recognitionError = false;
+            recognitionResults = [];
+            recognitionReplyProcessed = false;
+            setStatus("Checking microphone permission...");
+            updateMicrophoneButton();
+
+            if (navigator.permissions && navigator.permissions.query) {
+                try {
+                    const permission = await navigator.permissions.query({
+                        name: "microphone"
+                    });
+                    if (permission.state === "denied") {
+                        throw new Error(
+                            "Microphone permission is blocked. Allow microphone access in browser settings, then try again."
+                        );
+                    }
+                } catch (error) {
+                    if (error.message.includes("Microphone permission is blocked")) {
+                        isStarting = false;
+                        autoListenEnabled = false;
+                        setVoiceState("error");
+                        setStatus(error.message, "error");
+                        updateMicrophoneButton();
+                        return;
+                    }
+                    setStatus(
+                        "Could not check microphone permission; the browser may prompt when listening starts.",
+                        "error"
+                    );
+                }
+            }
+
+            if (!autoListenEnabled) {
+                isStarting = false;
+                updateMicrophoneButton();
+                return;
+            }
+
+            try {
+                recognition.continuous = false;
+                recognition.start();
+            } catch (error) {
+                isStarting = false;
+                autoListenEnabled = false;
+                setVoiceState("error");
+                setStatus(
+                    "Could not start speech recognition. Check microphone access and try again.",
+                    "error"
+                );
+                updateMicrophoneButton();
+            }
+        }
+
+        function getRecognitionTranscript() {
+            const currentTranscript = getCurrentRecognitionTranscript();
+            return stage === "rating"
+                ? combineRecognitionTranscript(ratingTranscriptCarry, currentTranscript)
+                : currentTranscript;
+        }
+
+        function getCurrentRecognitionTranscript() {
+            return recognitionResults
+                .map(function(result) {
+                    return result.transcript;
+                })
+                .filter(Boolean)
+                .join(" ")
+                .replace(/\s+/g, " ")
+                .trim();
+        }
+
+        function getFinalRecognitionTranscript() {
+            const finalTranscript = recognitionResults
+                .filter(function(result) {
+                    return result && result.isFinal;
+                })
+                .map(function(result) {
+                    return result.transcript;
+                })
+                .filter(Boolean)
+                .join(" ")
+                .replace(/\s+/g, " ")
+                .trim();
+            return stage === "rating" && finalTranscript
+                ? combineRecognitionTranscript(ratingTranscriptCarry, finalTranscript)
+                : finalTranscript;
+        }
+
+        function processRecognizedReply() {
+            if (recognitionReplyProcessed || isProcessingReply) {
+                return false;
+            }
+
+            const transcript = getFinalRecognitionTranscript();
+            if (!transcript) {
+                return false;
+            }
+
+            recognitionReplyProcessed = true;
+            updateUserTranscript(transcript);
+            finalizeUserTranscript();
+            recognitionResults = [];
+            ratingTranscriptCarry = "";
+            ratingInterimRestarts = 0;
+            isProcessingReply = true;
+            handleReply(transcript, true).finally(function() {
+                isProcessingReply = false;
+                if (autoListenEnabled && voiceState.dataset.state !== "ai") {
+                    scheduleAutoListen();
+                }
+            });
+            return true;
+        }
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = "en-US";
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+
+            recognition.onstart = function() {
+                isStarting = false;
+                isListening = true;
+                recognitionError = false;
+                recognitionResults = [];
+                recognitionReplyProcessed = false;
+                setVoiceState("human");
+                setStatus("Listening... Speak naturally; your words appear as they are recognized.");
+                updateMicrophoneButton();
+            };
+
+            recognition.onresult = function(event) {
+                recognitionResults.length = event.results.length;
+                for (let index = event.resultIndex; index < event.results.length; index++) {
+                    recognitionResults[index] = {
+                        transcript: event.results[index][0].transcript.trim(),
+                        isFinal: event.results[index].isFinal
+                    };
+                }
+
+                const transcript = getRecognitionTranscript();
+                if (transcript) {
+                    updateUserTranscript(transcript);
+                }
+                setVoiceState("human");
+                setStatus("Listening... Your transcript updates as speech is recognized.");
+            };
+
+            recognition.onerror = function(event) {
+                recognitionError = true;
+                autoListenEnabled = false;
+                const errors = {
+                    "not-allowed": "Microphone permission was denied. Allow microphone access for this site in browser settings.",
+                    "service-not-allowed": "The browser blocked its speech recognition service.",
+                    "audio-capture": "No microphone was found. Connect or enable a microphone.",
+                    "no-speech": "No speech was detected. Tap the microphone and try again.",
+                    "network": "Speech recognition could not reach the browser's online service. Check your connection.",
+                    "language-not-supported": "English (United States) speech recognition is not supported by this browser.",
+                    "aborted": "Speech recognition was stopped."
+                };
+                setVoiceState("error");
+                setStatus(
+                    errors[event.error] ||
+                    "Speech recognition failed (" + event.error + "). Tap the microphone to retry.",
+                    "error"
+                );
+                updateMicrophoneButton();
+            };
+
+            recognition.onend = function() {
+                if (recognitionReplyProcessed) {
+                    return;
+                }
+                clearSpeechRecognitionState();
+                const hadInterimTranscript = recognitionResults.some(function(result) {
+                    return result && !result.isFinal && result.transcript;
+                });
+                if (getFinalRecognitionTranscript() && !hadInterimTranscript &&
+                    !recognitionReplyProcessed) {
+                    processRecognizedReply();
+                    return;
+                }
+                const currentTranscript = getCurrentRecognitionTranscript();
+                if (stage === "rating" && hadInterimTranscript) {
+                    ratingTranscriptCarry = combineRecognitionTranscript(
+                        ratingTranscriptCarry,
+                        currentTranscript
+                    );
+                    if (autoListenEnabled && ratingInterimRestarts < 2) {
+                        ratingInterimRestarts++;
+                        recognitionResults = [];
+                        scheduleAutoListen();
+                        return;
+                    }
+                }
+                if (currentUserTurn) {
+                    finalizeUserTranscript();
+                }
+                recognitionResults = [];
+                if (stage === "rating" && ratingTranscriptCarry) {
+                    ratingTranscriptCarry = "";
+                    ratingInterimRestarts = 0;
+                    botReply("I didn't catch a complete rating. Please give a rating from 1 to 5.");
+                    return;
+                }
+                if (stage === "rating" && !recognitionError) {
+                    ratingInterimRestarts = 0;
+                    botReply("Please give a rating from 1 to 5.");
+                    return;
+                }
+                if (!recognitionError && autoListenEnabled) {
+                    setStatus("Ready to listen. Start speaking when you are ready.");
+                    scheduleAutoListen();
+                } else if (!recognitionError) {
+                    setVoiceState("idle");
+                    setStatus(
+                        "No final speech was captured. Tap the microphone and try again."
+                    );
+                }
+            };
+        } else {
+            microphoneButton.disabled = true;
+            setVoiceState("error");
+            setStatus(
+                "Speech recognition is not supported in this browser. Open “Use text instead” below.",
+                "error"
+            );
+            textFallback.open = true;
+        }
+
+        microphoneButton.addEventListener("click", function() {
+            if (!recognition) {
+                textFallback.open = true;
+                return;
+            }
+            if (isListening) {
+                autoListenEnabled = false;
+                setStatus("Finishing your current response...");
+                updateMicrophoneButton();
+                recognition.stop();
+                return;
+            }
+            if (voiceState.dataset.state === "ai") {
+                autoListenEnabled = !autoListenEnabled;
+                setStatus(
+                    autoListenEnabled
+                        ? "AI is speaking. Listening will resume when the response finishes."
+                        : "Automatic listening paused. Tap the microphone to resume."
+                );
+                updateMicrophoneButton();
+                return;
+            }
+            autoListenEnabled = true;
+            setStatus("");
+            startListening(false);
+        });
+
+        chatForm.addEventListener("submit", function(event) {
+            event.preventDefault();
+            if (isListening) {
+                autoListenEnabled = false;
+                recognition.stop();
+                return;
+            }
+            handleReply(chatInput.value);
+        });
+
+        voiceToggle.addEventListener("click", function() {
+            voiceMuted = !voiceMuted;
+            voiceToggle.textContent = voiceMuted
+                ? "Unmute AI voice"
+                : "Mute AI voice";
+            voiceToggle.setAttribute("aria-pressed", String(voiceMuted));
+            if (voiceMuted && "speechSynthesis" in window) {
+                ++speechRequestId;
+                clearFallbackReveal();
+                window.speechSynthesis.cancel();
+                if (currentSpeechResolver) {
+                    currentSpeechResolver();
+                }
+                if (currentAiTurn) {
+                    currentAiTurn.content.textContent = currentAiText;
+                    currentAiTurn.turn.classList.add("complete");
+                    currentAiTurn = null;
+                    isAiResponsePending = false;
+                }
+                if (voiceState.dataset.state === "ai") {
+                    setVoiceState("idle");
+                    scheduleAutoListen();
+                }
+            }
+        });
+
+        updateMicrophoneButton();
+        botReply("Hi! I can help you share feedback. What is your name?");
+    </script>
+
+</body>
+</html>

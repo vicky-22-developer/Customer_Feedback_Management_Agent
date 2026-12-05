@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Feedback Agent</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #f1f5f9;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            width: 100%;
+            max-width: 500px;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #2563eb;
+            margin-bottom: 10px;
+        }
+
+        p {
+            text-align: center;
+            color: #64748b;
+            margin-bottom: 25px;
+        }
+
+        label {
+            display: block;
+            margin: 15px 0 7px;
+            font-weight: bold;
+            color: #334155;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            font-size: 15px;
+        }
+
+        textarea {
+            resize: vertical;
+            min-height: 100px;
+        }
+
+        button {
+            width: 100%;
+            padding: 13px;
+            margin-top: 20px;
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 7px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        #message {
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .voice-panel {
+            margin: 20px 0;
+            padding: 16px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #f8fafc;
+        }
+
+        .voice-state {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            margin-bottom: 14px;
+            color: #334155;
+            font-weight: 700;
+        }
+
+        .voice-indicator {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            background: #94a3b8;
+        }
+
+        .voice-state[data-state="human"] .voice-indicator {
+            background: #16a34a;
+            box-shadow: 0 0 0 4px #dcfce7;
+        }
+
+        .voice-state[data-state="ai"] .voice-indicator {
+            background: #2563eb;
+            box-shadow: 0 0 0 4px #dbeafe;
+        }
+
+        .transcript-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .transcript-card {
+            min-width: 0;
+            padding: 12px;
+            border-radius: 9px;
+            background: white;
+            border: 1px solid #e2e8f0;
+        }
+
+        .transcript-card h2 {
+            margin-bottom: 7px;
+            color: #334155;
+            font-size: 14px;
+        }
+
+        .transcript-text {
+            min-height: 42px;
+            color: #475569;
+            font-size: 14px;
+            line-height: 1.5;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .chat-panel {
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #fff;
+        }
+
+        .chat-history {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 16px;
+            background: #f8fafc;
+        }
+
+        .chat-message {
+            max-width: 88%;
+            padding: 10px 12px;
+            border-radius: 12px;
+            line-height: 1.45;
+            overflow-wrap: anywhere;
+            white-space: pre-wrap;
+        }
+
+        .chat-message.bot {
+            align-self: flex-start;
+            color: #1e293b;
+            background: #e2e8f0;
+            border-bottom-left-radius: 4px;
+        }
+
+        .chat-message.human {
+            align-self: flex-end;
+            color: #fff;
+            background: #2563eb;
+            border-bottom-right-radius: 4px;
+        }
+
+        .chat-composer {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            padding: 12px;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        .chat-composer input {
+            min-width: 0;
+            flex: 1;
+        }
+
+        .chat-composer button {
+            width: auto;
+            flex-shrink: 0;
+            margin: 0;
+            padding: 12px 14px;
+        }
+
+        .chat-composer button:disabled {
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        .chat-help {
+            min-height: 20px;
+            margin-top: 8px;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        @media (max-width: 520px) {
+            body {
+                align-items: flex-start;
+                padding: 12px;
+            }
+
+            .container {
+                padding: 20px;
+            }
+
+            .transcript-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .chat-composer {
+                gap: 6px;
+                padding: 8px;
+            }
+
+            .chat-composer button {
+                padding: 12px 10px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <h1>Customer Feedback</h1>
+        <p>We value your feedback. Please share your experience.</p>
+
+        <section class="voice-panel" aria-label="Voice interaction status and transcripts">
+            <div id="voiceState" class="voice-state" data-state="idle"
+                role="status" aria-live="polite">
+                <span class="voice-indicator" aria-hidden="true"></span>
+                <span id="voiceStateText">Idle</span>
+            </div>
+            <div class="transcript-grid">
+                <div class="transcript-card">
+                    <h2>Human Transcript</h2>
+                    <div id="humanTranscript" class="transcript-text" aria-live="polite">
+                        Your recognized speech will appear here.
+                    </div>
+                </div>
+                <div class="transcript-card">
+                    <h2>AI Transcript</h2>
+                    <div id="aiTranscript" class="transcript-text" aria-live="polite">
+                        The spoken response will appear here.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="chat-panel" aria-label="Customer feedback chat">
+            <div id="chatHistory" class="chat-history" role="log"
+                aria-live="polite" aria-relevant="additions"></div>
+            <form id="chatForm" class="chat-composer">
+                <input id="chatInput" type="text" autocomplete="off"
+                    placeholder="Type your reply..." aria-label="Your message">
+                <button type="button" id="microphoneButton"
+                    aria-label="Start English speech recognition"
+                    title="Speak your reply in English">🎙️</button>
+                <button type="submit" id="sendButton">Send</button>
+            </form>
+        </section>
+        <div id="speechStatus" class="chat-help" role="status" aria-live="polite"></div>
+        <div id="message" role="status" aria-live="polite"></div>
+        <button type="button" id="voiceToggle" aria-pressed="false"
+            style="padding: 8px 12px; margin-top: 12px; font-size: 14px;">
+            Mute voice responses
+        </button>
+    </div>
+
+    <script>
+        const speechStatus = document.getElementById("speechStatus");
+        const microphoneButton = document.getElementById("microphoneButton");
+        const voiceToggle = document.getElementById("voiceToggle");
+        const voiceState = document.getElementById("voiceState");
+        const voiceStateText = document.getElementById("voiceStateText");
+        const humanTranscript = document.getElementById("humanTranscript");
+        const aiTranscript = document.getElementById("aiTranscript");
+        const chatHistory = document.getElementById("chatHistory");
+        const chatForm = document.getElementById("chatForm");
+        const chatInput = document.getElementById("chatInput");
+        const sendButton = document.getElementById("sendButton");
+        const SpeechRecognition =
+            window.SpeechRecognition || window.webkitSpeechRecognition;
+        const categories = ["Support", "Service", "Product", "Other"];
+        const answers = {
+            customer_name: "",
+            rating: 0,
+            category: "",
+            customer_comments: ""
+        };
+        let stage = "name";
+        let recognition = null;
+        let isListening = false;
+        let isStarting = false;
+        let voiceMuted = false;
+        let speechRequestId = 0;
+        let lastSpokenMessage = "";
+        let finalTranscript = "";
+        let interimTranscript = "";
+
+        function setVoiceState(state) {
+            voiceState.dataset.state = state;
+            voiceStateText.textContent =
+                state === "human" ? "Human is speaking" :
+                state === "ai" ? "AI is speaking" : "Idle";
+        }
+
+        function addChatMessage(sender, text) {
+            const message = document.createElement("div");
+            message.className = "chat-message " + sender;
+            message.textContent = text;
+            chatHistory.appendChild(message);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        function speakResponse(text) {
+            const spokenText = (text || "").trim();
+            aiTranscript.textContent = spokenText;
+            if (!spokenText || spokenText === lastSpokenMessage || voiceMuted) {
+                return;
+            }
+
+            if (!("speechSynthesis" in window) ||
+                typeof SpeechSynthesisUtterance === "undefined") {
+                speechStatus.textContent =
+                    "Text-to-speech is not supported in this browser; the response is shown in chat.";
+                return;
+            }
+
+            lastSpokenMessage = spokenText;
+            const requestId = ++speechRequestId;
+            if (recognition && isListening) {
+                recognition.stop();
+            }
+            if (voiceState.dataset.state === "human") {
+                setVoiceState("idle");
+            }
+            window.speechSynthesis.cancel();
+
+            const utterance = new SpeechSynthesisUtterance(spokenText);
+            utterance.lang = "en-US";
+            utterance.onstart = function() {
+                if (requestId === speechRequestId && !voiceMuted) {
+                    setVoiceState("ai");
+                }
+            };
+            utterance.onend = function() {
+                if (requestId === speechRequestId) {
+                    setVoiceState("idle");
+                }
+            };
+            utterance.onerror = function() {
+                if (requestId === speechRequestId) {
+                    setVoiceState("idle");
+                    speechStatus.textContent =
+                        "Could not play the spoken response; the text remains available in chat.";
+                }
+            };
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function botReply(text) {
+            addChatMessage("bot", text);
+            speakResponse(text);
+        }
+
+        function clearSpeechRecognitionState() {
+            isListening = false;
+            isStarting = false;
+            microphoneButton.textContent = "🎙️";
+            microphoneButton.setAttribute(
+                "aria-label",
+                "Start English speech recognition"
+            );
+            if (voiceState.dataset.state === "human") {
+                setVoiceState("idle");
+            }
+        }
+
+        function normalizeRating(text) {
+            const normalized = text.trim().toLowerCase();
+            const numberMatch = normalized.match(/\b([1-5])\b/);
+            if (numberMatch) {
+                return Number(numberMatch[1]);
+            }
+
+            const spokenRatings = [
+                [/\b(one|poor)\b/, 1],
+                [/\b(two|fair)\b/, 2],
+                [/\b(four|very good)\b/, 4],
+                [/\b(three|good)\b/, 3],
+                [/\b(five|excellent)\b/, 5]
+            ];
+            const match = spokenRatings.find(function(entry) {
+                return entry[0].test(normalized);
+            });
+            return match ? match[1] : 0;
+        }
+
+        function normalizeCategory(text) {
+            const normalized = text.trim().toLowerCase();
+            return categories.find(function(category) {
+                return category === "Other"
+                    ? normalized === "other"
+                    : normalized.includes(category.toLowerCase());
+            }) || "";
+        }
+
+        async function submitFeedback() {
+            stage = "submitting";
+            sendButton.disabled = true;
+            chatInput.disabled = true;
+            speechStatus.textContent = "Submitting your feedback...";
+
+            try {
+                const response = await fetch("http://127.0.0.1:8000/feedback", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(answers)
+                });
+                const result = await response.json();
+                if (!response.ok || result.status !== "success") {
+                    throw new Error(
+                        result.message || result.detail || "Feedback submission failed."
+                    );
+                }
+
+                stage = "done";
+                speechStatus.textContent = "";
+                botReply(
+                    "Thank you, " + answers.customer_name +
+                    ". Your feedback has been submitted successfully."
+                );
+            } catch (error) {
+                stage = "retry";
+                botReply(
+                    "I couldn't save your feedback. " + error.message +
+                    " Send any message and I'll try again."
+                );
+            } finally {
+                chatInput.disabled = false;
+                sendButton.disabled = false;
+                chatInput.focus();
+            }
+        }
+
+        async function handleReply(rawText) {
+            const text = rawText.trim();
+            if (!text || stage === "submitting") {
+                return;
+            }
+
+            addChatMessage("human", text);
+            humanTranscript.textContent = text;
+            speechStatus.textContent = "";
+            chatInput.value = "";
+            interimTranscript = "";
+            finalTranscript = "";
+
+            if (text.toLowerCase() === "start over") {
+                answers.customer_name = "";
+                answers.rating = 0;
+                answers.category = "";
+                answers.customer_comments = "";
+                stage = "name";
+                botReply("Let's start again. What is your name?");
+                return;
+            }
+
+            if (stage === "retry") {
+                await submitFeedback();
+                return;
+            }
+
+            if (stage === "name") {
+                answers.customer_name = text;
+                stage = "rating";
+                botReply(
+                    "Thanks, " + answers.customer_name +
+                    ". What rating from 1 to 5 would you give us?"
+                );
+                return;
+            }
+
+            if (stage === "rating") {
+                const rating = normalizeRating(text);
+                if (!rating) {
+                    botReply("Please give a rating from 1 to 5.");
+                    return;
+                }
+                answers.rating = rating;
+                stage = "category";
+                botReply(
+                    "Which category best fits your feedback: Support, Service, Product, or Other?"
+                );
+                return;
+            }
+
+            if (stage === "category") {
+                const category = normalizeCategory(text);
+                if (!category) {
+                    botReply("Please choose Support, Service, Product, or Other.");
+                    return;
+                }
+                answers.category = category;
+                stage = "comments";
+                botReply("Please tell me your feedback in your own words.");
+                return;
+            }
+
+            if (stage === "comments") {
+                answers.customer_comments = text;
+                await submitFeedback();
+            }
+        }
+
+        if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = "en-US";
+            recognition.continuous = false;
+            recognition.interimResults = true;
+            recognition.maxAlternatives = 1;
+
+            recognition.onstart = function() {
+                isStarting = false;
+                isListening = true;
+                if ("speechSynthesis" in window) {
+                    ++speechRequestId;
+                    window.speechSynthesis.cancel();
+                }
+                setVoiceState("human");
+                microphoneButton.textContent = "⏹️";
+                microphoneButton.setAttribute(
+                    "aria-label",
+                    "Stop English speech recognition"
+                );
+                speechStatus.textContent = "Listening in English...";
+            };
+
+            recognition.onresult = function(event) {
+                for (let index = event.resultIndex; index < event.results.length; index++) {
+                    const transcript = event.results[index][0].transcript.trim();
+                    if (event.results[index].isFinal) {
+                        finalTranscript += (finalTranscript ? " " : "") + transcript;
+                        interimTranscript = "";
+                    } else {
+                        interimTranscript = transcript;
+                    }
+                }
+
+                const transcript = (finalTranscript + interimTranscript).trim();
+                chatInput.value = transcript;
+                humanTranscript.textContent = transcript || "Listening for speech...";
+                setVoiceState("human");
+                speechStatus.textContent =
+                    "Speech recognized. Review your reply, then press Send.";
+            };
+
+            recognition.onerror = function(event) {
+                const errors = {
+                    "not-allowed": "Microphone permission was denied. Allow microphone access for this site in browser settings.",
+                    "service-not-allowed": "The browser blocked its speech recognition service.",
+                    "audio-capture": "No microphone was found. Connect or enable a microphone.",
+                    "no-speech": "No speech was detected. Try again and speak clearly.",
+                    "network": "The browser could not reach its online speech recognition service. Check your connection, VPN, proxy, firewall, or network policy.",
+                    "language-not-supported": "English (United States) speech recognition is not supported by this browser.",
+                    "aborted": "Speech recognition was stopped."
+                };
+                speechStatus.textContent =
+                    errors[event.error] ||
+                    "Speech recognition failed (" + event.error + ").";
+                clearSpeechRecognitionState();
+            };
+
+            recognition.onend = function() {
+                clearSpeechRecognitionState();
+                if (finalTranscript || interimTranscript) {
+                    const transcript = (finalTranscript + interimTranscript).trim();
+                    chatInput.value = transcript;
+                    humanTranscript.textContent = transcript;
+                    speechStatus.textContent =
+                        "Dictation ended. Review your reply, then press Send.";
+                } else if (speechStatus.textContent === "Listening in English...") {
+                    speechStatus.textContent =
+                        "Speech recognition ended without capturing speech. Try again.";
+                }
+            };
+
+            microphoneButton.addEventListener("click", async function() {
+                if (isListening) {
+                    recognition.stop();
+                    return;
+                }
+                if (isStarting) {
+                    return;
+                }
+                if (!window.isSecureContext ||
+                    !navigator.mediaDevices ||
+                    !navigator.mediaDevices.getUserMedia) {
+                    speechStatus.textContent =
+                        "Speech recognition requires Chrome on HTTPS or localhost with microphone access.";
+                    return;
+                }
+
+                isStarting = true;
+                chatInput.focus();
+                finalTranscript = "";
+                interimTranscript = "";
+                if ("speechSynthesis" in window) {
+                    ++speechRequestId;
+                    window.speechSynthesis.cancel();
+                }
+                if (voiceState.dataset.state === "ai") {
+                    setVoiceState("idle");
+                }
+                speechStatus.textContent = "Checking microphone permission...";
+
+                try {
+                    if (navigator.permissions && navigator.permissions.query) {
+                        const permission = await navigator.permissions.query({
+                            name: "microphone"
+                        });
+                        if (permission.state === "denied") {
+                            isStarting = false;
+                            speechStatus.textContent =
+                                "Microphone permission is blocked. Allow microphone access in browser settings, then try again.";
+                            return;
+                        }
+                    }
+                } catch (error) {
+                    speechStatus.textContent =
+                        "Could not check microphone permission; the browser may prompt when listening starts.";
+                }
+
+                try {
+                    recognition.start();
+                } catch (error) {
+                    clearSpeechRecognitionState();
+                    speechStatus.textContent =
+                        "Could not start speech recognition. Wait a moment and try again.";
+                }
+            });
+        } else {
+            microphoneButton.disabled = true;
+            microphoneButton.title =
+                "Speech recognition is not supported by this browser";
+            speechStatus.textContent =
+                "Speech recognition is unavailable in this browser. You can type your replies.";
+        }
+
+        chatInput.addEventListener("input", function() {
+            if (!isListening && chatInput.value.trim()) {
+                humanTranscript.textContent = chatInput.value.trim();
+            }
+        });
+
+        chatForm.addEventListener("submit", function(event) {
+            event.preventDefault();
+            if (isListening) {
+                recognition.stop();
+                speechStatus.textContent =
+                    "Dictation stopped. Review the recognized text and press Send again.";
+                return;
+            }
+            handleReply(chatInput.value);
+        });
+
+        voiceToggle.addEventListener("click", function() {
+            voiceMuted = !voiceMuted;
+            voiceToggle.textContent = voiceMuted
+                ? "Unmute voice responses"
+                : "Mute voice responses";
+            voiceToggle.setAttribute("aria-pressed", String(voiceMuted));
+            if (voiceMuted && "speechSynthesis" in window) {
+                ++speechRequestId;
+                window.speechSynthesis.cancel();
+                if (voiceState.dataset.state === "ai") {
+                    setVoiceState("idle");
+                }
+            }
+        });
+
+        botReply("Hi! I can help you share feedback. What is your name?");
+    </script>
+
+</body>
+</html>
